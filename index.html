@@ -158,17 +158,19 @@ h1{margin:0;font:800 clamp(1.2rem,2.6vw,1.9rem)/1.15 var(--display);letter-spaci
 .next p.forb{color:#ffa58a}.next p.forb b{color:#ffd0c2}   /* status line while it is a forbidden time */
 .next p.nafl{color:var(--ink)}                              /* status line while it is a Nafl time */
 @media (min-width:561px){.next p{white-space:nowrap}}       /* keep the status line on ONE line */
-/* FORBIDDEN TIME ALERT: the whole status area turns red while a forbidden time is running */
+/* FORBIDDEN TIME ALERT: red clock + red frame around the screen while a forbidden time is running */
 body.forbidden{background:radial-gradient(ellipse 80% 50% at 50% 0%,rgba(255,90,60,.2),transparent 70%),#050a1c}
-body.forbidden .next{padding:clamp(.5rem,1.2vh,.9rem) clamp(.8rem,2vw,1.6rem);border:1px solid #7a3b2c;border-radius:1.15rem;
-  background:linear-gradient(180deg,rgba(255,90,60,.16),rgba(255,90,60,.05));max-width:min(100%,760px);margin-left:auto;margin-right:auto;
-  animation:forbPulse 2.4s ease-in-out infinite}
+body.forbidden .fd{color:#ff8b72}
+body.forbidden .hf.t{background:linear-gradient(180deg,#5a2230,#3a1a22)}
+body.forbidden .hf.b{background:linear-gradient(180deg,#2e141b,#1f0d12)}
+body.forbidden .grp.sec .fd{color:#ff5c3c;text-shadow:0 0 .4em rgba(255,90,60,.5)}
+body.forbidden .sep i{background:#ff7a5c}
 body.forbidden .chip.forb{background:#c2412a;border-color:#ff8b72;color:#fff;font-weight:800}
 .chip.forb::before{content:"\26A0\00a0"}
 body.forbidden .bar{background:#3a1a14}
 body.forbidden .bar div{background:linear-gradient(90deg,#7a3b2c,#ff7a5c)}
-@keyframes forbPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,90,60,0)}50%{box-shadow:0 0 1.4rem 0 rgba(255,90,60,.35)}}
-@media (prefers-reduced-motion:reduce){body.forbidden .next{animation:none}}
+.alert-frame{display:none;position:fixed;inset:0;z-index:30;pointer-events:none;border:10px solid #c2412a;box-shadow:inset 0 0 3rem rgba(255,90,60,.35)}   /* red frame around the whole screen */
+body.forbidden .alert-frame{display:block}
 .bar{height:4px;max-width:560px;margin:0 auto;border-radius:2px;background:#16224d;overflow:hidden}
 .bar div{height:100%;width:0;background:linear-gradient(90deg,var(--gold-dim),var(--gold));border-radius:2px;transition:width .4s linear}
 
@@ -343,6 +345,9 @@ body.forbidden .bar div{background:linear-gradient(90deg,#7a3b2c,#ff7a5c)}
 
 </main>
 
+<!-- Red frame shown around the screen during a forbidden time (see body.forbidden in the CSS) -->
+<div class="alert-frame" aria-hidden="true"></div>
+
 <!-- Small footer line: developer (left) and version with its date (right).
      Both come from SETTINGS. -->
 <p class="credit"><span class="c-l" id="dev"></span><span class="c-r" id="ver"></span></p>
@@ -431,7 +436,7 @@ var SETTINGS = {
     // true  = Asr ends when the sunset forbidden time starts (the Asr card then matches the notice)
     // false = Asr lasts until sunset (some scholars allow the same-day Asr until then)
     asrEndsAtForbidden: true,
-    // true  = while a forbidden time is running, the status area turns red (red glow, red warning box, red progress bar)
+    // true  = while a forbidden time is running, the screen turns red (red clock, red frame, red chip and progress bar)
     // false = only the small red chip and red text, as before
     highlight: true
   },
