@@ -158,6 +158,17 @@ h1{margin:0;font:800 clamp(1.2rem,2.6vw,1.9rem)/1.15 var(--display);letter-spaci
 .next p.forb{color:#ffa58a}.next p.forb b{color:#ffd0c2}   /* status line while it is a forbidden time */
 .next p.nafl{color:var(--ink)}                              /* status line while it is a Nafl time */
 @media (min-width:561px){.next p{white-space:nowrap}}       /* keep the status line on ONE line */
+/* FORBIDDEN TIME ALERT: the whole status area turns red while a forbidden time is running */
+body.forbidden{background:radial-gradient(ellipse 80% 50% at 50% 0%,rgba(255,90,60,.2),transparent 70%),#050a1c}
+body.forbidden .next{padding:clamp(.5rem,1.2vh,.9rem) clamp(.8rem,2vw,1.6rem);border:1px solid #7a3b2c;border-radius:1.15rem;
+  background:linear-gradient(180deg,rgba(255,90,60,.16),rgba(255,90,60,.05));max-width:min(100%,760px);margin-left:auto;margin-right:auto;
+  animation:forbPulse 2.4s ease-in-out infinite}
+body.forbidden .chip.forb{background:#c2412a;border-color:#ff8b72;color:#fff;font-weight:800}
+.chip.forb::before{content:"\26A0\00a0"}
+body.forbidden .bar{background:#3a1a14}
+body.forbidden .bar div{background:linear-gradient(90deg,#7a3b2c,#ff7a5c)}
+@keyframes forbPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,90,60,0)}50%{box-shadow:0 0 1.4rem 0 rgba(255,90,60,.35)}}
+@media (prefers-reduced-motion:reduce){body.forbidden .next{animation:none}}
 .bar{height:4px;max-width:560px;margin:0 auto;border-radius:2px;background:#16224d;overflow:hidden}
 .bar div{height:100%;width:0;background:linear-gradient(90deg,var(--gold-dim),var(--gold));border-radius:2px;transition:width .4s linear}
 
@@ -401,6 +412,14 @@ var SETTINGS = {
   //   null       = use the prayer start time as the jamat time
   jamat: { fajr: null, dhuhr: "13:15", asr: "16:00", maghrib: null, isha: null },
 
+  // Jummah: on FRIDAY ONLY the Dhuhr card is shown as "Jummah" with its own jamat time.
+  // On every other day the normal Dhuhr card and the jamat time above are used.
+  //   show  = false turns this off (Friday then looks like any other day)
+  //   name  = the card title on Friday
+  //   khutbah = a fixed "HH:MM" (24-hour) shown as a "Khutbah" line on the Jummah card. Use null or "" to hide it.
+  //   jamat = a number (minutes after Dhuhr starts) or a fixed "HH:MM" (24-hour), same as above
+  jummah: { show: true, name: "Jummah", khutbah: "13:00", jamat: "13:30" },
+
   /* ---- 8. Forbidden (makruh) times for prayer ---------------------- */
   // While one of these three periods is running, a notice appears under the clock.
   // Set show to false to turn the notice off. Change the minutes to match your local timetable.
@@ -411,7 +430,10 @@ var SETTINGS = {
     sunsetMin: 15,    // this many minutes before sunset, until sunset
     // true  = Asr ends when the sunset forbidden time starts (the Asr card then matches the notice)
     // false = Asr lasts until sunset (some scholars allow the same-day Asr until then)
-    asrEndsAtForbidden: true
+    asrEndsAtForbidden: true,
+    // true  = while a forbidden time is running, the status area turns red (red glow, red warning box, red progress bar)
+    // false = only the small red chip and red text, as before
+    highlight: true
   },
 
   /* ---- 9. Nafl prayer times ------------------------------------- */
@@ -573,7 +595,7 @@ var SETTINGS = {
   /* ---------- Jamat time (optional) ----------
      Returns the jamat time in hours, or null if none is set. */
   function jamatFor(k, start){
-    var v = S.jamat[k];
+    var v = (k === "dhuhr" && JM) ? JM.jamat : S.jamat[k];   // Friday: use the Jummah jamat time instead of the Dhuhr one
     if (v === null || v === undefined) return null;
     if (typeof v === "number") return start + v / 60;       // minutes after the start
     return hm(v, "jamat." + k);                              // "HH:MM" fixed time (null if invalid, so the start time is used)
@@ -730,6 +752,8 @@ var SETTINGS = {
     setDigit(g.ds[0], str.charAt(0)); setDigit(g.ds[1], str.charAt(1));
   }
 
+  var JM = null;   // set to the Jummah settings on Fridays, otherwise null
+  function nm(k){ return (k === "dhuhr" && JM) ? (JM.name || "Jummah") : NAMES[k]; }   // card / status name: "Jummah" on Friday, "Dhuhr" otherwise
   var dayKey = "", lastMin = -1, T = null, TN = null, E = null, F = [], N = null, lastSig = "", lastChips = "";
 
   /* ---------- Fill in the times, jamat and duration on each card ----------
@@ -741,12 +765,14 @@ var SETTINGS = {
     var ends = E;
 
     visible.forEach(function(k){
+      cards[k].querySelector("h2").textContent = nm(k);   // "Jummah" on Friday, "Dhuhr" on other days
       var j = jamatFor(k, T[k]);
       if (j === null) j = T[k];          // no jamat time set: use the start time
       var p = parts(j);                  // the big time on the card is the jamat time
       cards[k].querySelector(".t").innerHTML = p.t + (p.s ? "<small>" + p.s + "</small>" : "");
 
-      var html = "";
+      var html = "", kb = (k === "dhuhr" && JM && JM.khutbah) ? hm(JM.khutbah, "jummah.khutbah") : null;
+      if (kb !== null) html += '<p><span>Khutbah</span><b>' + label(kb) + '</b></p>';   // Friday only
       html += '<p><span>Start</span><b>' + label(T[k]) + '</b></p>';
       html += '<p><span>Ends</span><b>' + label(ends[k]) + '</b></p>';
       html += '<p><span>Lasts</span><b>' + dur(ends[k] - T[k]) + '</b></p>';
@@ -780,6 +806,7 @@ var SETTINGS = {
       T = compute(y, mo, d);
       TN = compute(y, mo, d + 1);
       E = { fajr: T.sunrise, dhuhr: T.asr, asr: T.maghrib, maghrib: T.isha, isha: TN.fajr + 24 };   // when each prayer ends
+      JM = (S.jummah && S.jummah.show !== false && n.getUTCDay() === 5) ? S.jummah : null;   // Friday in your time zone
       F = forbiddenWindows(); N = naflTimes(); adjustAsrEnd();                                                                         // forbidden times for today
       if (showEn) $("date").textContent = DAYS[n.getUTCDay()] + ", " + d + " " + MONTHS[mo] + " " + y;
       if (showBn) $("dateBn").textContent = DAYS_BN[n.getUTCDay()] + ", " + bnDate(y, mo, d);   // weekday first, then the Bangla date
@@ -803,7 +830,7 @@ var SETTINGS = {
     var majorKey = KEYS.filter(function(k){ return inRange(T[k], E[k], nowH); })[0],   // which major salat is running (if any)
         nfx   = naflOn ? naflNow(nowH) : null,                                              // which Nafl time is running (if any)
         // Each chip shows the specific name: major salat (ice blue), Nafl (white), forbidden time (red)
-        chips = (majorKey ? '<span class="chip major">' + NAMES[majorKey] + '</span>' : "") +
+        chips = (majorKey ? '<span class="chip major">' + nm(majorKey) + '</span>' : "") +
                 (nfx      ? '<span class="chip nafl">' + nfx.full.replace("&", "&amp;") + '</span>' : "") +
                 (fb       ? '<span class="chip forb">Forbidden &middot; ' + fb.name + '</span>' : "");
     if (chips !== lastChips) { lastChips = chips; $("statusNx").innerHTML = chips; }
@@ -835,13 +862,13 @@ var SETTINGS = {
       line = "Forbidden time (" + fb.name + ") ends in ";
       from = fb.from; to = fb.to; lineClass = "forb";
     } else if (cur !== -1) {
-      line = NAMES[visible[cur]] + " ends in ";
+      line = nm(visible[cur]) + " ends in ";
     } else if (nf) {
       line = "Nafl time (" + nf.name + ") ends in ";
       from = nf.from; to = nf.to; lineClass = "nafl";
     } else {
       // Between two prayer periods: count down to the next start
-      line = "No prayer time now. " + NAMES[visible[nextIdx]] + " starts in ";
+      line = "No prayer time now. " + nm(visible[nextIdx]) + " starts in ";
       to = nextStart; from = to - 24;
       KEYS.forEach(function(q){ [ends[q], ends[q] - 24].forEach(function(e){ if (e <= now && e > from) from = e; }); });   // also checks yesterday's ends (after midnight)
     }
@@ -850,6 +877,7 @@ var SETTINGS = {
     var left = Math.max(0, Math.round((to - now) * 3600)),
         h = Math.floor(left / 3600), m = Math.floor(left % 3600 / 60), s = left % 60;
     $("nextLine").className = lineClass;
+    document.body.classList.toggle("forbidden", !!fb && (S.forbidden || {}).highlight !== false);   // red alert look while a forbidden time runs
     $("nextLine").innerHTML = line + "<b>" + cd(left) + "</b>";
     $("prog").style.width = Math.max(0, Math.min(100, (now - from) / (to - from) * 100)).toFixed(2) + "%";
 
